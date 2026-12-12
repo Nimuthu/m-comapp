@@ -1,6 +1,5 @@
 package com.hercey.service;
 
-import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.hercey.dto.*;
 import com.hercey.entity.*;
@@ -14,6 +13,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.hibernate.Session;
 import org.hibernate.Transaction;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -24,7 +24,6 @@ import java.util.List;
  * reference; the mobile app does not use it.
  */
 public class CheckoutService {
-    private static final String PAYMENT_METHOD = "Cash on delivery";
     private static final int ADDRESS_LINE_MAX = 45; // size of address.line_one / line_two
 
     private final OrderService orderService = new OrderService();
@@ -107,16 +106,16 @@ public class CheckoutService {
                 Status pending = session.createNamedQuery("Status.findByValue", Status.class)
                         .setParameter("value", String.valueOf(Status.Type.PENDING))
                         .getSingleResult();
-                double subtotal = subtotal(cartItems);
-                int itemCount = itemCount(cartItems);
-
                 Order order = new Order();
                 order.setUser(user);
                 order.setStatus(pending); // the seller moves it on (packing, delivered) from the seller dashboard
                 order.setDeliveryType(delivery);
+                order.setDeliveryFee(delivery.getPrice());
+                order.setDeliveryAddress(formatAddress(address));
+                order.setPaymentMethod(OrderService.CASH_ON_DELIVERY);
                 session.persist(order);
 
-                JsonArray lines = new JsonArray();
+                List<OrderItem> orderItems = new ArrayList<>();
                 for (Cart item : cartItems) {
                     Stock stock = item.getStock();
 
@@ -125,40 +124,21 @@ public class CheckoutService {
                     orderItem.setStock(stock);
                     orderItem.setSeller(stock.getProduct().getSeller());
                     orderItem.setQuantity(item.getQty());
+                    orderItem.setUnitPrice(stock.getPrice());
                     orderItem.setRating(AppUtil.DEFAULT_RATING_VALUE);
                     orderItem.setStatus(pending);
                     session.persist(orderItem);
+                    orderItems.add(orderItem);
 
                     stock.setQuantity(stock.getQuantity() - item.getQty());
                     session.remove(item);
-
-                    JsonObject line = new JsonObject();
-                    line.addProperty("productId", stock.getProduct().getId());
-                    line.addProperty("title", stock.getProduct().getTitle());
-                    line.addProperty("qty", item.getQty());
-                    line.addProperty("price", stock.getPrice());
-                    line.addProperty("lineTotal", stock.getPrice() * item.getQty());
-                    lines.add(line);
                 }
                 tx.commit();
-
-                JsonObject placed = new JsonObject();
-                placed.addProperty("orderId", order.getId());
-                placed.addProperty("orderNumber", String.format("#%05d", order.getId()));
-                placed.addProperty("orderStatus", pending.getValue());
-                placed.addProperty("paymentMethod", PAYMENT_METHOD);
-                placed.addProperty("itemCount", itemCount);
-                placed.addProperty("subtotal", subtotal);
-                placed.addProperty("deliveryType", delivery.getName());
-                placed.addProperty("deliveryFee", delivery.getPrice());
-                placed.addProperty("total", subtotal + delivery.getPrice());
-                placed.addProperty("address", formatAddress(address));
-                placed.add("items", lines);
 
                 JsonObject response = new JsonObject();
                 response.addProperty("status", true);
                 response.addProperty("message", "Order placed.");
-                response.add("order", placed);
+                response.add("order", orderService.describe(order, orderItems));
                 return AppUtil.GSON.toJson(response);
             } catch (CheckoutException e) {
                 tx.rollback();

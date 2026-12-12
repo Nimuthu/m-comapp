@@ -37,24 +37,5 @@ export type CheckoutSummary = ApiResponse & {
   total?: number;
 };
 
-export type PlacedOrderLine = {
-  productId: number;
-  title: string;
-  qty: number;
-  price: number;
-  lineTotal: number;
-};
-
-export type PlacedOrder = {
-  orderId: number;
-  orderNumber: string; // e.g. "#00012"
-  orderStatus: string; // "PENDING" until the seller packs and delivers it
-  paymentMethod: string;
-  itemCount: number;
-  subtotal: number;
-  deliveryType: string;
-  deliveryFee: number;
-  total: number;
-  address: string;
-  items: PlacedOrderLine[];
-};
+// The order the server answers with after placing it is the same shape as in My orders.
+export type { OrderDetails as PlacedOrder } from '@/features/orders/orders.types';

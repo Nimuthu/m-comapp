@@ -15,6 +15,10 @@ export const colors = {
   dangerSoft: '#FDECEA',
   success: '#2E7D32',
   successSoft: '#EDF7ED',
+  warning: '#8A5300', // "waiting" states, e.g. an order not packed yet
+  warningSoft: '#FFF3DF',
+  info: '#1565C0', // "in progress" states, e.g. an order being packed
+  infoSoft: '#E8F1FB',
   white: '#FFFFFF',
 } as const;
 

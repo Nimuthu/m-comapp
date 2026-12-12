@@ -181,26 +181,32 @@ CREATE TABLE cart (
     CONSTRAINT fk_cart_stock FOREIGN KEY (stock_id) REFERENCES stock (id)
 );
 
+-- delivery_address, delivery_fee and order_items.unit_price are copied in when the order is
+-- placed, so an old order still shows what was paid even after prices or addresses change.
 CREATE TABLE orders (
-    id                SERIAL        PRIMARY KEY,
+    id                SERIAL            PRIMARY KEY,
     users_id          INTEGER,
     delivery_types_id INTEGER,
     status_id         INTEGER,
-    created_at        TIMESTAMP(6)  NOT NULL,
-    updated_at        TIMESTAMP(6)  NOT NULL,
+    delivery_address  VARCHAR(255),
+    delivery_fee      DOUBLE PRECISION,
+    payment_method    VARCHAR(30),
+    created_at        TIMESTAMP(6)      NOT NULL,
+    updated_at        TIMESTAMP(6)      NOT NULL,
     CONSTRAINT fk_orders_user          FOREIGN KEY (users_id)          REFERENCES users (id),
     CONSTRAINT fk_orders_delivery_type FOREIGN KEY (delivery_types_id) REFERENCES delivery_types (id),
     CONSTRAINT fk_orders_status        FOREIGN KEY (status_id)         REFERENCES status (id)
 );
 
 CREATE TABLE order_items (
-    id        SERIAL   PRIMARY KEY,
-    orders_id INTEGER  NOT NULL,
-    stocks_id INTEGER  NOT NULL,
-    seller_id INTEGER,
-    status_id INTEGER,
-    quantity  INTEGER  NOT NULL,
-    rating    INTEGER  NOT NULL,
+    id         SERIAL            PRIMARY KEY,
+    orders_id  INTEGER           NOT NULL,
+    stocks_id  INTEGER           NOT NULL,
+    seller_id  INTEGER,
+    status_id  INTEGER,
+    quantity   INTEGER           NOT NULL,
+    unit_price DOUBLE PRECISION,
+    rating     INTEGER           NOT NULL,
     CONSTRAINT fk_order_items_order  FOREIGN KEY (orders_id) REFERENCES orders (id),
     CONSTRAINT fk_order_items_stock  FOREIGN KEY (stocks_id) REFERENCES stock (id),
     CONSTRAINT fk_order_items_seller FOREIGN KEY (seller_id) REFERENCES seller (id),

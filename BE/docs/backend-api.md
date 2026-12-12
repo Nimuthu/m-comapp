@@ -358,28 +358,13 @@ item sold out meanwhile, nothing is changed.
 ```
 `lineOne` is required (max 45 characters), `lineTwo` is optional (max 45), `postalCode` is 5 digits.
 
-Response:
+Response: the new order, in the same shape as `GET /orders/{orderId}` (see Orders API):
 ```json
-{
-  "status": true,
-  "message": "Order placed.",
-  "order": {
-    "orderId": 1,
-    "orderNumber": "#00001",
-    "orderStatus": "PENDING",
-    "paymentMethod": "Cash on delivery",
-    "itemCount": 3,
-    "subtotal": 1890.0,
-    "deliveryType": "Within City",
-    "deliveryFee": 250.0,
-    "total": 2140.0,
-    "address": "No. 45, Flower Road, Colombo 00700",
-    "items": [
-      { "productId": 6, "title": "Jaf Tea Pure Ceylon Spiced Chai", "qty": 3, "price": 630.0, "lineTotal": 1890.0 }
-    ]
-  }
-}
+{ "status": true, "message": "Order placed.", "order": { "orderId": 1, "orderNumber": "#00001", "status": "PENDING", "...": "..." } }
 ```
+The order keeps a copy of the delivery address, the delivery fee and each item's price, so it still shows
+what was paid if prices or the user's addresses change later.
+
 Errors: `"Your cart is empty."`, `"Address line 1 is required."`, `"Please select your city."`,
 `"Enter a valid 5-digit postal code."`, `"Only 2 left of <product>. Lower the quantity in your cart and try again."`
 
@@ -389,7 +374,82 @@ Not used by the mobile app.
 
 ---
 
-## 8) Payment API
+## 8) Orders API
+Base path: `/orders`. Requires a signed-in user; only the user's own orders are returned.
+Orders are created by `POST /checkout/place-order`.
+
+`status` is worked out from the order and its items: `PENDING` (placed, nothing packed yet), `PACKING`
+(a seller has started on it), `DELIVERED` (every item delivered) or `CANCELLED`.
+
+### `GET /orders`
+The user's orders, newest first.
+```json
+{
+  "status": true,
+  "message": "",
+  "orders": [
+    {
+      "orderId": 2,
+      "orderNumber": "#00002",
+      "placedAt": "12 Dec 2026, 10:34 PM",
+      "status": "PENDING",
+      "itemCount": 3,
+      "total": 2140.0,
+      "itemSummary": "Jaf Tea Pure Ceylon Spiced Chai and 1 more",
+      "image": "assets/images/productimages/x.jpg"
+    }
+  ]
+}
+```
+With no orders: `orders` is `[]` and `message` is `"You haven't placed any orders yet."`
+
+### `GET /orders/{orderId}`
+One order with its items.
+```json
+{
+  "status": true,
+  "message": "",
+  "order": {
+    "orderId": 2,
+    "orderNumber": "#00002",
+    "placedAt": "12 Dec 2026, 10:34 PM",
+    "status": "PENDING",
+    "canCancel": true,
+    "paymentMethod": "Cash on delivery",
+    "itemCount": 3,
+    "subtotal": 1890.0,
+    "deliveryType": "Within City",
+    "deliveryFee": 250.0,
+    "total": 2140.0,
+    "address": "No. 45, Flower Road, Colombo 00700",
+    "items": [
+      {
+        "orderItemId": 3,
+        "productId": 6,
+        "title": "Jaf Tea Pure Ceylon Spiced Chai",
+        "image": "assets/images/productimages/x.jpg",
+        "qty": 3,
+        "price": 630.0,
+        "lineTotal": 1890.0,
+        "status": "PENDING"
+      }
+    ]
+  }
+}
+```
+Errors: `"Order not found."` (also for another user's order).
+
+### `PUT /orders/{orderId}/cancel`
+Cancels a cash-on-delivery order while it is still `PENDING`. In one transaction the order and its items
+become `CANCELLED` and the quantities go back into stock. Returns the updated order, as above, with
+`"message": "Order cancelled."`
+
+Errors: `"Order not found."`, `"This order is already cancelled."`,
+`"This order is already being packed, so it can't be cancelled."`
+
+---
+
+## 9) Payment API
 Base path: `/payments`
 
 ### `GET /payments/return`
@@ -411,7 +471,7 @@ Payment provider server-to-server notification.
 
 ---
 
-## 9) Profile API
+## 10) Profile API
 Base path: `/profiles`
 
 All endpoints in this section require **Auth: user**.
@@ -464,7 +524,7 @@ Response: JSON string from `ProfileService`
 
 ---
 
-## 10) Seller API
+## 11) Seller API
 Base path: `/seller`
 
 All endpoints in this section require **Auth: user**.
@@ -515,7 +575,7 @@ Response: JSON string from seller services
 
 ---
 
-## 11) Report API (Admin PDFs)
+## 12) Report API (Admin PDFs)
 Base path: `/admin/report`
 
 All endpoints in this section require **Auth: admin**.
@@ -531,7 +591,7 @@ Response content type: `application/pdf`
 
 ---
 
-## 12) Test API
+## 13) Test API
 Base path: `/test`
 
 ### `GET /test`
@@ -568,6 +628,7 @@ This document is generated from these controllers:
 - `src/main/java/com/hercey/controller/api/ProductController.java`
 - `src/main/java/com/hercey/controller/api/CartController.java`
 - `src/main/java/com/hercey/controller/api/CheckoutController.java`
+- `src/main/java/com/hercey/controller/api/OrderController.java`
 - `src/main/java/com/hercey/controller/api/PaymentController.java`
 - `src/main/java/com/hercey/controller/api/ProfileController.java`
 - `src/main/java/com/hercey/controller/api/SellerController.java`

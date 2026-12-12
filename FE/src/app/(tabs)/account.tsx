@@ -1,15 +1,18 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps } from 'react';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Screen } from '@/components/common/Screen';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
+import { MenuRow } from '@/components/ui/MenuRow';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { colors, fonts, radius, spacing } from '@/theme';
 
 export default function AccountScreen() {
+  const router = useRouter();
   const { user, signOut } = useAuth();
   const [isSigningOut, setIsSigningOut] = useState(false);
 
@@ -47,6 +50,18 @@ export default function AccountScreen() {
       <View style={styles.details}>
         <DetailRow icon="mail-outline" label="Email" value={user.email} />
         <DetailRow icon="call-outline" label="Mobile" value={user.mobile} />
+      </View>
+
+      <AppText variant="label" style={styles.sectionTitle}>
+        Shopping
+      </AppText>
+      <View style={styles.menu}>
+        <MenuRow
+          icon="receipt-outline"
+          label="My orders"
+          caption="Track or cancel your orders"
+          onPress={() => router.push('/orders')}
+        />
       </View>
 
       <Button
@@ -109,5 +124,13 @@ const styles = StyleSheet.create({
   },
   detailRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
   detailText: { flex: 1, gap: 2 },
+  sectionTitle: { marginTop: spacing.lg, marginBottom: spacing.sm },
+  menu: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: spacing.md,
+  },
   signOut: { marginTop: spacing.xl },
 });

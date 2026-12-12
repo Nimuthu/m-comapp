@@ -16,6 +16,18 @@ public class OrderItem {
     @Column(nullable = false)
     private int rating;
 
+    // Price of one item when the order was placed.
+    @Column(name = "unit_price")
+    private Double unitPrice;
+
+    public Double getUnitPrice() {
+        return unitPrice;
+    }
+
+    public void setUnitPrice(Double unitPrice) {
+        this.unitPrice = unitPrice;
+    }
+
     @ManyToOne(cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     @JoinColumn(name = "stocks_id", nullable = false)
     private Stock stock;

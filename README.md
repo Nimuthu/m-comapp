@@ -54,8 +54,10 @@ src/app/              screens (Expo Router: each file is a route)
   product/[id].tsx    product details and "Add to cart"
   checkout.tsx        delivery address, cash on delivery, order summary
   order-placed.tsx    order confirmation
+  orders.tsx          My orders: every order with its status
+  order/[id].tsx      one order: progress, items, delivery, total; cancel while pending
 src/features/<name>/  feature code (state, API calls, types, components): auth, onboarding,
-                      products, categories, cart, checkout
+                      products, categories, cart, checkout, orders
 src/components/       shared UI: ui/ (Button, TextField, QuantityStepper...), common/ (Screen)
 src/services/         api/client.ts (HTTP + token), storage/ (AsyncStorage, SecureStore)
 src/theme/            colours, spacing and fonts from the Hercey brand

@@ -82,11 +82,12 @@ export default function CheckoutScreen() {
       router.replace({
         pathname: '/order-placed',
         params: {
+          orderId: String(order.orderId),
           orderNumber: order.orderNumber,
           total: String(order.total),
           itemCount: String(order.itemCount),
           address: order.address,
-          status: order.orderStatus,
+          status: order.status,
         },
       });
       clearCart(); // the server emptied it as part of the order

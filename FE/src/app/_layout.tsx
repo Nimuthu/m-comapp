@@ -72,6 +72,8 @@ function RootNavigator() {
         <Stack.Screen name="product/[id]" />
         <Stack.Screen name="checkout" />
         <Stack.Screen name="order-placed" options={{ gestureEnabled: false }} />
+        <Stack.Screen name="orders" />
+        <Stack.Screen name="order/[id]" />
       </Stack.Protected>
 
       <Stack.Protected guard={!isSignedIn && !hasSeenOnboarding}>

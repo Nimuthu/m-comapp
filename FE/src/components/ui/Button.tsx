@@ -7,7 +7,7 @@ import { colors, fontSize, fonts, radius, spacing } from '@/theme';
 type ButtonProps = {
   title: string;
   onPress: () => void;
-  variant?: 'primary' | 'outline' | 'ghost';
+  variant?: 'primary' | 'outline' | 'ghost' | 'danger'; // danger: for actions that can't be undone
   icon?: ComponentProps<typeof Ionicons>['name'];
   loading?: boolean;
   disabled?: boolean;
@@ -25,7 +25,7 @@ export function Button({
 }: ButtonProps) {
   const isDisabled = disabled || loading;
   // Dark green text on the leaf green reads better than white (contrast about 6:1).
-  const contentColor = variant === 'primary' ? colors.brand : colors.primaryDark;
+  const contentColor = { primary: colors.brand, outline: colors.primaryDark, ghost: colors.primaryDark, danger: colors.white }[variant];
 
   return (
     <Pressable
@@ -65,6 +65,7 @@ const styles = StyleSheet.create({
   primary: { backgroundColor: colors.primary },
   outline: { backgroundColor: colors.surface, borderWidth: 1.5, borderColor: colors.primary },
   ghost: { backgroundColor: 'transparent', minHeight: 44, paddingHorizontal: spacing.sm },
+  danger: { backgroundColor: colors.danger },
   pressed: { opacity: 0.8 },
   disabled: { opacity: 0.55 },
   content: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

@@ -9,6 +9,7 @@ import { colors, fonts, radius, spacing } from '@/theme';
 import { formatPrice } from '@/utils/format';
 
 type OrderPlacedParams = {
+  orderId: string;
   orderNumber: string;
   total: string;
   itemCount: string;
@@ -19,7 +20,7 @@ type OrderPlacedParams = {
 // Shown after checkout. Opened with router.replace, so "back" can't return to the finished checkout.
 export default function OrderPlacedScreen() {
   const router = useRouter();
-  const { orderNumber, total, itemCount, address, status } = useLocalSearchParams<OrderPlacedParams>();
+  const { orderId, orderNumber, total, itemCount, address, status } = useLocalSearchParams<OrderPlacedParams>();
   const amount = formatPrice(Number(total));
   const count = Number(itemCount);
 
@@ -46,6 +47,15 @@ export default function OrderPlacedScreen() {
       </View>
 
       <Button title="Continue shopping" icon="leaf-outline" onPress={() => router.dismissTo('/')} style={styles.button} />
+      {orderId ? (
+        <Button
+          title="View order"
+          variant="outline"
+          icon="receipt-outline"
+          onPress={() => router.replace({ pathname: '/order/[id]', params: { id: orderId } })}
+          style={styles.secondButton}
+        />
+      ) : null}
     </Screen>
   );
 }
@@ -88,4 +98,5 @@ const styles = StyleSheet.create({
   rowValueEmphasis: { fontFamily: fonts.bold, fontSize: 18, color: colors.brand },
   divider: { height: 1, backgroundColor: colors.border },
   button: { marginTop: spacing.xl },
+  secondButton: { marginTop: spacing.sm },
 });
