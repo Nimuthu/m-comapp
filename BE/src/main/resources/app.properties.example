@@ -1,0 +1,36 @@
+# Copy this file to app.properties (same folder) and fill in your values.
+# app.properties is git-ignored, so your passwords never reach GitHub.
+
+# ---------- Server ----------
+server.port=8080
+
+# ---------- PostgreSQL ----------
+db.url=jdbc:postgresql://localhost:5432/hhdp_mcom_db
+db.username=postgres
+db.password=your_postgres_password
+
+# ---------- Email (Gmail SMTP) ----------
+# Use a Gmail "App password" (Google Account > Security > 2-Step Verification > App passwords),
+# not your normal Gmail password. Leave mail.username empty to print codes in the console instead.
+mail.host=smtp.gmail.com
+mail.port=587
+mail.username=your_gmail_address@gmail.com
+mail.password=your_16_char_app_password
+# Print verification/reset codes in the server console too (handy while testing). Set false for production.
+mail.print.codes=true
+app.mail=your_gmail_address@gmail.com
+
+# ---------- App ----------
+app.name=Hercey
+app.url=http://localhost:8080/hercey
+# Public HTTPS URL of this server (e.g. a Cloudflare tunnel). PayHere sends payment results here.
+app.public.url=https://your-public-url.example.com/hercey
+
+# ---------- Login tokens ----------
+# Token lifetime when "Remember me" is ticked (days) and when it is not (hours).
+auth.token.remember.days=30
+auth.token.session.hours=12
+
+# ---------- PayHere (sandbox) ----------
+payhere.merchant.id=your_sandbox_merchant_id
+payhere.merchant.secret=your_sandbox_merchant_secret

@@ -10,6 +10,16 @@ node_modules/
 dist/
 build/
 
+# Java backend (BE)
+BE/target/
+BE/tomcat.*/
+*.iml
+# Local secrets: DB password, Gmail app password, PayHere secret (keep the .example)
+BE/src/main/resources/app.properties
+# Product images uploaded at runtime
+BE/src/main/webapp/assets/images/productimages/*
+!BE/src/main/webapp/assets/images/productimages/.gitkeep
+
 # Local tool / editor settings
 .vscode/
 .idea/
