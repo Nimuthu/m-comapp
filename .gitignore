@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+
+# Environment files (keep .env.example)
+.env
+.env.*
+!.env.example
+
+# Build output
+dist/
+build/
+
+# Local tool / editor settings
+.claude/
+.vscode/
+.idea/
+*.log
+.DS_Store
+
+# Assessment brief (not published)
+doc/*.pdf
