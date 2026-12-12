@@ -74,6 +74,11 @@ function RootNavigator() {
         <Stack.Screen name="order-placed" options={{ gestureEnabled: false }} />
         <Stack.Screen name="orders" />
         <Stack.Screen name="order/[id]" />
+        <Stack.Screen name="profile/edit" />
+        <Stack.Screen name="profile/password" />
+        <Stack.Screen name="addresses/index" />
+        <Stack.Screen name="addresses/new" />
+        <Stack.Screen name="addresses/[id]" />
       </Stack.Protected>
 
       <Stack.Protected guard={!isSignedIn && !hasSeenOnboarding}>

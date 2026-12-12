@@ -24,8 +24,6 @@ import java.util.List;
  * reference; the mobile app does not use it.
  */
 public class CheckoutService {
-    private static final int ADDRESS_LINE_MAX = 45; // size of address.line_one / line_two
-
     private final OrderService orderService = new OrderService();
 
     /** Prices for the checkout screen: subtotal, and the delivery fee and total once a city is known. */
@@ -169,33 +167,16 @@ public class CheckoutService {
             return saved;
         }
 
-        String lineOne = trimmed(details.getLineOne());
-        String lineTwo = trimmed(details.getLineTwo());
-        String postalCode = trimmed(details.getPostalCode());
-        if (lineOne.isEmpty()) {
-            throw new CheckoutException("Address line 1 is required.");
+        // Same rules as the address book in Account.
+        City city = ProfileService.findCity(session, details.getCityId());
+        String problem = ProfileService.validateAddress(details, city);
+        if (problem != null) {
+            throw new CheckoutException(problem);
         }
-        if (lineOne.length() > ADDRESS_LINE_MAX || lineTwo.length() > ADDRESS_LINE_MAX) {
-            throw new CheckoutException("Address lines must be " + ADDRESS_LINE_MAX + " characters or fewer.");
-        }
-        City city = details.getCityId() == null ? null : session.find(City.class, details.getCityId());
-        if (city == null) {
-            throw new CheckoutException("Please select your city.");
-        }
-        if (!postalCode.matches(Validator.POSTAL_CODE_VALIDATION)) {
-            throw new CheckoutException("Enter a valid 5-digit postal code.");
-        }
-
-        session.createMutationQuery("UPDATE Address a SET a.primary = false WHERE a.user.id = :userId AND a.primary = true")
-                .setParameter("userId", user.getId())
-                .executeUpdate();
         Address address = new Address();
-        address.setLineOne(lineOne);
-        address.setLineTwo(lineTwo);
-        address.setPostalCode(postalCode);
-        address.setCity(city);
+        ProfileService.fillAddress(address, details, city);
         address.setUser(user);
-        address.setPrimary(true);
+        ProfileService.makeOnlyPrimary(session, user.getId(), address);
         session.persist(address);
         return address;
     }
@@ -257,10 +238,6 @@ public class CheckoutService {
             text.append(" ").append(address.getPostalCode());
         }
         return text.toString();
-    }
-
-    private String trimmed(String value) {
-        return value == null ? "" : value.trim();
     }
 
     private User currentUser(HttpServletRequest request) {

@@ -64,6 +64,29 @@ export default function AccountScreen() {
         />
       </View>
 
+      <AppText variant="label" style={styles.sectionTitle}>
+        Account settings
+      </AppText>
+      <View style={styles.menu}>
+        <MenuRow
+          icon="person-outline"
+          label="Edit profile"
+          caption="Name and mobile number"
+          onPress={() => router.push('/profile/edit')}
+        />
+        <MenuRow
+          icon="location-outline"
+          label="My addresses"
+          caption="Delivery addresses and your default"
+          onPress={() => router.push('/addresses')}
+        />
+        <MenuRow
+          icon="lock-closed-outline"
+          label="Change password"
+          onPress={() => router.push('/profile/password')}
+        />
+      </View>
+
       <Button
         title="Sign out"
         variant="outline"

@@ -18,7 +18,8 @@ BE/   REST API: accounts (BCrypt, email verification, forgot password, token log
       cart, cash-on-delivery checkout and orders, profiles, sellers, admin
 DB/   PostgreSQL scripts: create database, schema, starting data
 FE/   Expo React Native app (Expo Router): onboarding, login with "Remember me", registration,
-      email verification, forgot/reset password, product list and details, cart, checkout
+      email verification, forgot/reset password, product list and details, cart, checkout,
+      My orders (track and cancel), edit profile, change password, address book
 ```
 
 ## Getting started
@@ -56,8 +57,10 @@ src/app/              screens (Expo Router: each file is a route)
   order-placed.tsx    order confirmation
   orders.tsx          My orders: every order with its status
   order/[id].tsx      one order: progress, items, delivery, total; cancel while pending
+  profile/            edit.tsx (name and mobile), password.tsx (change password)
+  addresses/          index.tsx (address book), new.tsx, [id].tsx (edit an address)
 src/features/<name>/  feature code (state, API calls, types, components): auth, onboarding,
-                      products, categories, cart, checkout, orders
+                      products, categories, cart, checkout, orders, profile, addresses
 src/components/       shared UI: ui/ (Button, TextField, QuantityStepper...), common/ (Screen)
 src/services/         api/client.ts (HTTP + token), storage/ (AsyncStorage, SecureStore)
 src/theme/            colours, spacing and fonts from the Hercey brand

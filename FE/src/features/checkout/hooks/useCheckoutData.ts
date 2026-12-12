@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { getErrorMessage } from '@/services/api/client';
 
-import type { City, SavedAddress } from '../checkout.types';
-import { checkoutService } from '../services/checkoutService';
+import type { City, SavedAddress } from '@/features/addresses/addresses.types';
+import { addressService } from '@/features/addresses/services/addressService';
 
 // Cities and the user's saved addresses, loaded together when checkout opens.
 export function useCheckoutData() {
@@ -17,12 +17,11 @@ export function useCheckoutData() {
     setError('');
     try {
       const [cityList, addressList] = await Promise.all([
-        checkoutService.getCities(),
-        checkoutService.getSavedAddresses(),
+        addressService.getCities(),
+        addressService.list(),
       ]);
       setCities(cityList);
-      // Primary (last used) address first.
-      setAddresses([...addressList].sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary) || b.id - a.id));
+      setAddresses(addressList); // the server sends the default address first
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {

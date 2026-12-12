@@ -474,41 +474,32 @@ Payment provider server-to-server notification.
 ## 10) Profile API
 Base path: `/profiles`
 
-All endpoints in this section require **Auth: user**.
-
-### `GET /profiles/addresses`
-Get current user addresses.
-
-### `DELETE /profiles/delete-address/{id}`
-Delete an address by ID.
-
-### `PATCH /profiles/set-primary-address/{id}`
-Set an address as primary.
-
-- Implementation note: controller currently returns `200 OK` with no response body.
-
-### `GET /profiles/user-profile`
-Get current user profile.
+All endpoints in this section require **Auth: user** (no token = `401`).
 
 ### `PUT /profiles/update-profile`
-Update profile details.
+Change the first name, last name and mobile number. The email is the login and can't be changed.
 
 - Content-Type: `application/json`
-- Body (commonly used fields):
+- Body:
 ```json
 {
   "firstName": "Nimal",
   "lastName": "Perera",
-  "mobile": "0771234567",
-  "lineOne": "No 1, Main Street",
-  "lineTwo": "Colombo 01",
-  "postalCode": "00100",
-  "cityId": 1
+  "mobile": "0771234567"
+}
+```
+- Rules: names required, up to 50 characters; mobile must look like `07XXXXXXXX`.
+- Response:
+```json
+{
+  "status": true,
+  "message": "Profile updated.",
+  "user": { "id": 8, "firstName": "Nimal", "lastName": "Perera", "email": "nimal@example.com", "mobile": "0771234567", "isSeller": false }
 }
 ```
 
 ### `PUT /profiles/update-password`
-Change the password (the current password is checked). Logs out the user's other devices.
+Change the password (the current password is checked). Signs out the user's other devices; the device that made the call stays signed in.
 
 - Content-Type: `application/json`
 - Body:
@@ -519,8 +510,47 @@ Change the password (the current password is checked). Logs out the user's other
   "confirmPassword": "NewPassword@123"
 }
 ```
+- Refused with a message when: a field is empty, the new password breaks the password rules, the two new passwords differ, the new password equals the current one, or the current password is wrong.
+- Response: `{ "status": true, "message": "Password changed. Any other devices have been signed out." }`
 
-Response: JSON string from `ProfileService`
+### Address book
+Every address call answers with the user's whole address list, default address first, then newest:
+```json
+{
+  "status": true,
+  "message": "Address saved.",
+  "addresses": [
+    { "id": 12, "lineOne": "No. 3, Lake Drive", "lineTwo": "", "cityId": 7, "cityName": "Galle", "postalCode": "80000", "isPrimary": true }
+  ]
+}
+```
+`isPrimary` marks the default delivery address, which checkout picks first. A user has at most one.
+
+### `GET /profiles/addresses`
+List the user's addresses (`message` is empty).
+
+### `POST /profiles/addresses`
+Add an address.
+
+- Body:
+```json
+{ "lineOne": "No. 3, Lake Drive", "lineTwo": "", "cityId": 7, "postalCode": "80000", "primary": true }
+```
+- Rules: `lineOne` required, lines up to 45 characters, `cityId` must exist, `postalCode` is 5 digits.
+- The first address, or one sent with `"primary": true`, becomes the default.
+- Up to 10 addresses per user.
+
+### `PUT /profiles/addresses/{addressId}`
+Edit an address. Same body and rules as adding. `"primary": true` also makes it the default; `false` leaves the default as it is.
+
+### `PUT /profiles/addresses/{addressId}/primary`
+Make an address the default.
+
+### `DELETE /profiles/addresses/{addressId}`
+Delete an address. If it was the default, the newest remaining address becomes the default.
+A seller can't delete the address their shop uses. Past orders keep their own copy of the address, so they are not affected.
+
+An address that belongs to another user is answered with "That address was not found."
 
 ---
 

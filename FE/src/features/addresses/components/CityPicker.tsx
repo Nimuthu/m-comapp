@@ -7,7 +7,7 @@ import { AppText } from '@/components/ui/AppText';
 import { SearchBar } from '@/components/ui/SearchBar';
 import { colors, fontSize, fonts, radius, spacing } from '@/theme';
 
-import type { City } from '../checkout.types';
+import type { City } from '../addresses.types';
 
 type CityPickerProps = {
   label: string;

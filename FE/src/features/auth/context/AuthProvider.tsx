@@ -15,6 +15,7 @@ export type AuthContextValue = {
   user: User | null;
   signIn: (input: LoginInput) => Promise<void>;
   signOut: () => Promise<void>;
+  updateUser: (user: User) => Promise<void>; // after the profile was edited
 };
 
 export const AuthContext = createContext<AuthContextValue | null>(null);
@@ -101,7 +102,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await clearSession();
   }, [clearSession]);
 
-  const value = useMemo(() => ({ status, user, signIn, signOut }), [status, user, signIn, signOut]);
+  // Shows the edited profile everywhere, and refreshes the saved copy if "Remember me" keeps one.
+  const updateUser = useCallback(async (updated: User) => {
+    setUser(updated);
+    if (await appStorage.get<User>(StorageKeys.cachedUser)) {
+      await appStorage.set(StorageKeys.cachedUser, updated);
+    }
+  }, []);
+
+  const value = useMemo(
+    () => ({ status, user, signIn, signOut, updateUser }),
+    [status, user, signIn, signOut, updateUser],
+  );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

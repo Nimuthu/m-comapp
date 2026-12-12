@@ -10,22 +10,22 @@ import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
 import { RadioCard } from '@/components/ui/RadioCard';
 import { SummaryRow } from '@/components/ui/SummaryRow';
-import { TextField } from '@/components/ui/TextField';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { useCart } from '@/features/cart/hooks/useCart';
-import type { NewAddress, PlaceOrderInput } from '@/features/checkout/checkout.types';
-import { CityPicker } from '@/features/checkout/components/CityPicker';
+import type { NewAddress } from '@/features/addresses/addresses.types';
+import {
+  AddressFields,
+  EMPTY_ADDRESS,
+  checkAddress,
+  type AddressErrors,
+} from '@/features/addresses/components/AddressFields';
+import type { PlaceOrderInput } from '@/features/checkout/checkout.types';
 import { useCheckoutData } from '@/features/checkout/hooks/useCheckoutData';
 import { useCheckoutSummary } from '@/features/checkout/hooks/useCheckoutSummary';
 import { checkoutService } from '@/features/checkout/services/checkoutService';
 import { getErrorMessage } from '@/services/api/client';
 import { colors, fonts, radius, spacing } from '@/theme';
 import { formatPrice } from '@/utils/format';
-import { isValid, validateAddressLine, validatePostalCode } from '@/utils/validation';
-
-type AddressErrors = Partial<Record<keyof NewAddress, string>>;
-
-const EMPTY_ADDRESS: NewAddress = { lineOne: '', lineTwo: '', cityId: null, postalCode: '' };
 
 // Checkout: delivery address, payment method (cash on delivery) and the final price.
 export default function CheckoutScreen() {
@@ -55,23 +55,13 @@ export default function CheckoutScreen() {
     setSubmitError('');
     let input: PlaceOrderInput;
     if (choice === 'new') {
-      const nextErrors: AddressErrors = {
-        lineOne: validateAddressLine(newAddress.lineOne, 'Address line 1', true),
-        lineTwo: validateAddressLine(newAddress.lineTwo, 'Address line 2', false),
-        cityId: newAddress.cityId === null ? 'Please select your city.' : undefined,
-        postalCode: validatePostalCode(newAddress.postalCode),
-      };
-      setErrors(nextErrors);
-      if (!isValid(nextErrors) || newAddress.cityId === null) {
+      const checked = checkAddress(newAddress);
+      setErrors(checked.errors);
+      if (!checked.input) {
         setSubmitError('Please check the delivery address above.');
         return;
       }
-      input = {
-        lineOne: newAddress.lineOne.trim(),
-        lineTwo: newAddress.lineTwo.trim(),
-        cityId: newAddress.cityId,
-        postalCode: newAddress.postalCode.trim(),
-      };
+      input = checked.input;
     } else {
       input = { addressId: choice };
     }
@@ -159,43 +149,7 @@ export default function CheckoutScreen() {
 
             {choice === 'new' ? (
               <View style={addresses.length > 0 ? styles.form : undefined}>
-                <TextField
-                  label="Address line 1"
-                  icon="home-outline"
-                  placeholder="House no. and street"
-                  value={newAddress.lineOne}
-                  onChangeText={(text) => updateField('lineOne', text)}
-                  error={errors.lineOne}
-                  maxLength={45}
-                  autoComplete="street-address"
-                />
-                <TextField
-                  label="Address line 2 (optional)"
-                  icon="navigate-outline"
-                  placeholder="Area or landmark"
-                  value={newAddress.lineTwo}
-                  onChangeText={(text) => updateField('lineTwo', text)}
-                  error={errors.lineTwo}
-                  maxLength={45}
-                />
-                <CityPicker
-                  label="City"
-                  cities={cities}
-                  value={newAddress.cityId}
-                  onChange={(cityId) => updateField('cityId', cityId)}
-                  error={errors.cityId}
-                />
-                <TextField
-                  label="Postal code"
-                  icon="mail-outline"
-                  placeholder="e.g. 00300"
-                  value={newAddress.postalCode}
-                  onChangeText={(text) => updateField('postalCode', text.replace(/\D/g, ''))}
-                  error={errors.postalCode}
-                  keyboardType="number-pad"
-                  maxLength={5}
-                  autoComplete="postal-code"
-                />
+                <AddressFields value={newAddress} errors={errors} cities={cities} onChange={updateField} />
               </View>
             ) : null}
           </Section>

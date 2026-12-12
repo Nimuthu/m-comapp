@@ -468,7 +468,8 @@ public class UserService {
         return count > 0;
     }
 
-    private static JsonObject toUserJson(User user, boolean isSeller) {
+    // The user as the app sees it (also used by ProfileService after a profile update).
+    static JsonObject toUserJson(User user, boolean isSeller) {
         JsonObject json = new JsonObject();
         json.addProperty("id", user.getId());
         json.addProperty("firstName", user.getFirstName());

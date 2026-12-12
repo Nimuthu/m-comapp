@@ -1,78 +1,87 @@
 package com.hercey.controller.api;
 
-import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.hercey.Annotation.IsUser;
+import com.hercey.dto.AddressRequestDTO;
 import com.hercey.dto.UserDTO;
 import com.hercey.service.ProfileService;
 import com.hercey.util.AppUtil;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.ws.rs.*;
+import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.DELETE;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.PUT;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
+/**
+ * The signed-in user's profile (name, mobile, password) and address book:
+ * create, read, update and delete addresses, and choose the primary one.
+ */
 @Path("/profiles")
+@IsUser
+@Produces(MediaType.APPLICATION_JSON)
 public class ProfileController {
-    @IsUser
-    @Path("/addresses")
-    @GET
-    @Produces(MediaType.APPLICATION_JSON)
-    public Response loadAddresses(@Context HttpServletRequest request){
-        String responseJson = new ProfileService().loadUserAddresses(request);
-        return Response.ok().entity(responseJson).build();
-    }
+    private final ProfileService profileService = new ProfileService();
 
-    @IsUser
-    @Path("/delete-address/{id}")
-    @DELETE
-    @Produces(MediaType.APPLICATION_JSON)
-    public Response deleteAddress(@PathParam("id") int id, @Context HttpServletRequest request) {
-        System.out.println("Delete address of address id" + id);
-        String responseObject = new ProfileService().deleteAddress(id,request);
-        return Response.ok(responseObject).build();
-    }
-
-    @IsUser
-    @Path("/set-primary-address/{id}")
-    @PATCH
-    @Produces(MediaType.APPLICATION_JSON)
-    public Response switchPrimaryAddress(@PathParam("id") int id, @Context HttpServletRequest request) {
-        System.out.println("switch to address of ID : " + id);
-        String responseObject = new ProfileService().switchPrimaryAddress(id, request);
-        return Response.ok().build();
-    }
-
-    @IsUser
-    @Path("/user-profile")
-    @GET
-    @Produces(MediaType.APPLICATION_JSON)
-    public Response loadUserProfile(@Context HttpServletRequest request){
-        String responseJson = new ProfileService().userProfile(request);
-        return Response.ok().entity(responseJson).build();
-    }
-
-    @IsUser
+    @PUT
     @Path("/update-profile")
-    @PUT
     @Consumes(MediaType.APPLICATION_JSON)
-    @Produces(MediaType.APPLICATION_JSON)
-    public Response updateProfile(String jsonData, @Context HttpServletRequest request){
-        System.out.println("updateProfile fetch (PUT) request received ");
-        UserDTO userDTO = AppUtil.GSON.fromJson(jsonData, UserDTO.class);
-        String responseJson = new ProfileService().updateProfile(userDTO,request);
-        return Response.ok().entity(responseJson).build();
+    public Response updateProfile(String jsonData, @Context HttpServletRequest request) {
+        return Response.ok(profileService.updateProfile(parse(jsonData, UserDTO.class), request)).build();
     }
 
-    @IsUser
+    @PUT
     @Path("/update-password")
-    @PUT
     @Consumes(MediaType.APPLICATION_JSON)
-    @Produces(MediaType.APPLICATION_JSON)
-    public Response updatePassword(String jsonData, @Context HttpServletRequest request){
-        System.out.println("updateProfile fetch (PUT) request received ");
-        UserDTO userDTO = AppUtil.GSON.fromJson(jsonData, UserDTO.class);
-        String responseJson = new ProfileService().updatePassword(userDTO,request);
-        return Response.ok().entity(responseJson).build();
+    public Response updatePassword(String jsonData, @Context HttpServletRequest request) {
+        return Response.ok(profileService.updatePassword(parse(jsonData, UserDTO.class), request)).build();
     }
 
+    @GET
+    @Path("/addresses")
+    public Response listAddresses(@Context HttpServletRequest request) {
+        return Response.ok(profileService.listAddresses(request)).build();
+    }
+
+    @POST
+    @Path("/addresses")
+    @Consumes(MediaType.APPLICATION_JSON)
+    public Response addAddress(String jsonData, @Context HttpServletRequest request) {
+        return Response.ok(profileService.addAddress(parse(jsonData, AddressRequestDTO.class), request)).build();
+    }
+
+    @PUT
+    @Path("/addresses/{addressId}")
+    @Consumes(MediaType.APPLICATION_JSON)
+    public Response updateAddress(@PathParam("addressId") String addressId, String jsonData,
+                                  @Context HttpServletRequest request) {
+        return Response.ok(profileService.updateAddress(addressId, parse(jsonData, AddressRequestDTO.class), request)).build();
+    }
+
+    @PUT
+    @Path("/addresses/{addressId}/primary")
+    public Response setPrimaryAddress(@PathParam("addressId") String addressId, @Context HttpServletRequest request) {
+        return Response.ok(profileService.setPrimaryAddress(addressId, request)).build();
+    }
+
+    @DELETE
+    @Path("/addresses/{addressId}")
+    public Response deleteAddress(@PathParam("addressId") String addressId, @Context HttpServletRequest request) {
+        return Response.ok(profileService.deleteAddress(addressId, request)).build();
+    }
+
+    // An unreadable body becomes null, and the service answers "Missing ... details."
+    private static <T> T parse(String json, Class<T> type) {
+        try {
+            return AppUtil.GSON.fromJson(json, type);
+        } catch (JsonParseException e) {
+            return null;
+        }
+    }
 }

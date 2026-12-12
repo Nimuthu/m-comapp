@@ -1,6 +1,8 @@
 package com.hercey.service;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.hercey.dto.AddressRequestDTO;
 import com.hercey.dto.UserDTO;
 import com.hercey.entity.Address;
 import com.hercey.entity.City;
@@ -11,347 +13,371 @@ import com.hercey.util.HibernateUtil;
 import com.hercey.util.PasswordUtil;
 import com.hercey.validation.Validator;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpSession;
-import jakarta.ws.rs.core.Context;
-import org.hibernate.HibernateException;
 import org.hibernate.Session;
 import org.hibernate.Transaction;
 
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * The signed-in user's profile and address book, for the Account screens of the mobile app:
+ * update name and mobile, change password, and list / add / edit / delete addresses and choose
+ * the primary (default delivery) address.
+ */
 public class ProfileService {
+    public static final int ADDRESS_LINE_MAX = 45; // size of address.line_one / line_two
+    private static final int NAME_MAX = 50;
+    private static final int MAX_ADDRESSES = 10;
 
-    public String loadUserAddresses(@Context HttpServletRequest request) {
-        JsonObject responseObject = new JsonObject();
+    // ---- Profile ----
 
-        HttpSession httpSession = request.getSession(false);
-        if (httpSession != null && httpSession.getAttribute("user") != null) {
-            User sessionUser = (User) httpSession.getAttribute("user");
+    /** Updates first name, last name and mobile. Answers with the updated user. */
+    public String updateProfile(UserDTO details, HttpServletRequest request) {
+        if (details == null) {
+            return reply(false, "Missing profile details.");
+        }
+        String firstName = trimmed(details.getFirstName());
+        String lastName = trimmed(details.getLastName());
+        String mobile = trimmed(details.getMobile());
 
-            responseObject.addProperty("name", sessionUser.getFirstName() + " " + sessionUser.getLastName());
-            responseObject.addProperty("email", sessionUser.getEmail());
-
-            Session hibernateSession = HibernateUtil.getSessionFactory().openSession();
-            List<Address> addressList = hibernateSession.createQuery("FROM Address a WHERE a.user=:user", Address.class)
-                    .setParameter("user", sessionUser)
-                    .getResultList();
-
-            ArrayList<JsonObject> addresses = new ArrayList<>();
-            for (Address address : addressList) {
-                JsonObject jo = new JsonObject();
-                jo.addProperty("id", address.getId());
-                jo.addProperty("lineOne", address.getLineOne());
-                jo.addProperty("lineTwo", address.getLineTwo());
-                jo.addProperty("mobile", sessionUser.getMobile());
-                jo.addProperty("cityId", address.getCity().getId());
-                jo.addProperty("cityName", address.getCity().getName());
-                jo.addProperty("isPrimary", address.isPrimary());
-                jo.addProperty("postalCode", address.getPostalCode());
-                addresses.add(jo);
-            }
-
-            responseObject.add("addresses", AppUtil.GSON.toJsonTree(addresses));
-
-            hibernateSession.close();
+        String problem = null;
+        if (firstName.isEmpty()) {
+            problem = "First name is required.";
+        } else if (firstName.length() > NAME_MAX) {
+            problem = "First name must be " + NAME_MAX + " characters or fewer.";
+        } else if (lastName.isEmpty()) {
+            problem = "Last name is required.";
+        } else if (lastName.length() > NAME_MAX) {
+            problem = "Last name must be " + NAME_MAX + " characters or fewer.";
+        } else if (!mobile.matches(Validator.MOBILE_VALIDATION)) {
+            problem = "Enter a valid mobile number, e.g. 0771234567.";
+        }
+        if (problem != null) {
+            return reply(false, problem);
         }
 
-        return AppUtil.GSON.toJson(responseObject);
-
-    }
-
-    public String userProfile(@Context HttpServletRequest request) {
-        JsonObject responseObject = new JsonObject();
-        boolean status = false;
-        String message = "";
-
-        HttpSession httpSession = request.getSession(false);
-        User user = (User) httpSession.getAttribute("user");
-
-
-        UserDTO userDTO = new UserDTO();
-        userDTO.setId(user.getId());
-        userDTO.setFirstName(user.getFirstName());
-        userDTO.setLastName(user.getLastName());
-        userDTO.setEmail(user.getEmail());
-        // Never send the password (hash) back to the client.
-        userDTO.setMobile(user.getMobile());
-
-        Session hibernateSession = HibernateUtil.getSessionFactory().openSession();
-        List<Address> addressList = hibernateSession.createQuery("FROM Address a WHERE a.user=:user", Address.class)
-                .setParameter("user", user)
-                .getResultList();
-
-        Address primaryAddress = null;
-        for (Address address : addressList) {
-            if (address.isPrimary()) {
-                primaryAddress = address;
-                break;
-            }
-        }
-        if (primaryAddress != null) {
-            userDTO.setLineOne(primaryAddress.getLineOne());
-            userDTO.setLineTwo(primaryAddress.getLineTwo());
-            userDTO.setPostalCode(primaryAddress.getPostalCode());
-            userDTO.setMobile(user.getMobile());
-            userDTO.setIsPrimary(primaryAddress.isPrimary());
-            userDTO.setCityId(primaryAddress.getCity().getId());
-            userDTO.setCityName(primaryAddress.getCity().getName());
-        }
-
-        LocalDateTime createdAt = user.getCreatedAt();
-        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MMMM");
-        String sinceAt = createdAt.format(formatter);
-        userDTO.setSinceAt(sinceAt);
-
-        responseObject.add("user", AppUtil.GSON.toJsonTree(userDTO));
-        hibernateSession.close();
-
-        Object isSellerAttr = httpSession.getAttribute("isSeller");
-        boolean isSeller = isSellerAttr instanceof Boolean && (Boolean) isSellerAttr;
-        responseObject.addProperty("isSeller", isSeller);
-
-        responseObject.addProperty("status", status);
-        responseObject.addProperty("message", message);
-        return AppUtil.GSON.toJson(responseObject);
-
-    }
-
-    public String updateProfile(UserDTO userDTO, @Context HttpServletRequest request) {
-        JsonObject responseObject = new JsonObject();
-        boolean status = false;
-        String message = "";
-
-        /// profile-update-start
-        if (userDTO.getFirstName() == null) {
-            message = "First name is required!";
-        } else if (userDTO.getFirstName().isBlank()) {
-            message = "First name can not be empty!";
-        } else if (userDTO.getLastName() == null) {
-            message = "Last name is required!";
-        } else if (userDTO.getLastName().isBlank()) {
-            message = "Last name can not be empty!";
-        } else if (userDTO.getLineOne() == null) {
-            message = "Address line one is required!";
-        } else if (userDTO.getLineOne().isBlank()) {
-            message = "Address line one can not be empty!";
-        } else if (userDTO.getPostalCode() != null &&
-                !userDTO.getPostalCode().isBlank() &&
-                !userDTO.getPostalCode().matches(Validator.POSTAL_CODE_VALIDATION)) {
-            message = "Enter a valid postal code!";
-        } else if (userDTO.getCityId() == 0) {
-            message = "Please select a city!";
-        } else if (userDTO.getMobile() == null || userDTO.getMobile().isBlank()) {
-            message = "Mobile number is required!";
-        } else if (!userDTO.getMobile().matches(Validator.MOBILE_VALIDATION)) {
-            message = "Please provide valid mobile number!";
-        } else {
+        int userId = currentUser(request).getId();
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            Transaction tx = session.beginTransaction();
             try {
-                HttpSession httpSession = request.getSession(false);
-                if (httpSession == null) {
-                    message = "Please login first";
-                } else if (httpSession.getAttribute("user") == null) {
-                    message = "Please login first";
-                } else {
-                    User sessionUser = (User) httpSession.getAttribute("user");
-                    Session hibernateSession = HibernateUtil.getSessionFactory().openSession();
-                    User dbUser = hibernateSession.createNamedQuery("User.getByEmail", User.class)
-                            .setParameter("email", sessionUser.getEmail())
-                            .getSingleResult();
+                User user = session.find(User.class, userId);
+                user.setFirstName(firstName);
+                user.setLastName(lastName);
+                user.setMobile(mobile);
+                tx.commit();
 
-                    dbUser.setFirstName(userDTO.getFirstName());
-                    dbUser.setLastName(userDTO.getLastName());
-                    dbUser.setMobile(userDTO.getMobile());
-
-                    List<Address> addressList = hibernateSession.createQuery("FROM Address a WHERE a.user=:user", Address.class)
-                            .setParameter("user", dbUser)
-                            .getResultList();
-
-                    Address currentAddress = null;
-                    for (Address address : addressList) {
-                        if (address.getLineOne().equals(userDTO.getLineOne()) &&
-                                address.getLineTwo().equals(userDTO.getLineTwo() != null ? userDTO.getLineTwo() : "") &&
-                                address.getPostalCode().equals(userDTO.getPostalCode() != null ? userDTO.getPostalCode() : "") &&
-                                address.getCity().getId() == userDTO.getCityId()) {
-                            currentAddress = address;
-                            break;
-                        }
-                    }
-
-                    if (currentAddress == null) {
-                        currentAddress = new Address();
-                    }
-
-                    currentAddress.setLineOne(userDTO.getLineOne());
-                    currentAddress.setLineTwo(userDTO.getLineTwo());
-                    currentAddress.setPostalCode(userDTO.getPostalCode());
-                    currentAddress.setUser(dbUser);
-
-                    City city = hibernateSession.find(City.class, userDTO.getCityId());
-
-                    currentAddress.setCity(city);
-
-                    Transaction transaction = hibernateSession.beginTransaction();
-                    try {
-                        hibernateSession.merge(dbUser);
-                        hibernateSession.merge(currentAddress);
-                        transaction.commit();
-                        httpSession.setAttribute("user", dbUser);
-                        status = true;
-                        message = "Profile details update successful...";
-                    } catch (HibernateException e) {
-                        transaction.rollback();
-                        message = "Profile details update failed!";
-                    }
-
-                    hibernateSession.close();
+                JsonObject response = new JsonObject();
+                response.addProperty("status", true);
+                response.addProperty("message", "Profile updated.");
+                response.add("user", UserService.toUserJson(user, isSeller(request)));
+                return AppUtil.GSON.toJson(response);
+            } catch (RuntimeException e) {
+                if (tx.isActive()) {
+                    tx.rollback();
                 }
-            } catch (HibernateException e) {
-                throw new RuntimeException(e);
+                throw e;
             }
+        } catch (RuntimeException e) {
+            e.printStackTrace();
+            return reply(false, "Couldn't update your profile. Please try again.");
         }
-        /// profile-update-end
-
-        responseObject.addProperty("status", status);
-        responseObject.addProperty("message", message);
-        return AppUtil.GSON.toJson(responseObject);
     }
 
-    public String updatePassword(UserDTO userDTO, @Context HttpServletRequest request) {
-        JsonObject responseObject = new JsonObject();
-        boolean status = false;
-        String message = "";
+    /**
+     * Changes the password after checking the current one. Every other device signed in to this
+     * account is signed out; the device making the change stays signed in.
+     * Body: {"password": current, "newPassword": new, "confirmPassword": new}
+     */
+    public String updatePassword(UserDTO details, HttpServletRequest request) {
+        if (details == null) {
+            return reply(false, "Missing password details.");
+        }
+        String currentPassword = details.getPassword();
+        String newPassword = details.getNewPassword();
 
-        // Body: {"password": current, "newPassword": new, "confirmPassword": new}
-        String currentPassword = userDTO.getPassword();
-        String newPassword = userDTO.getNewPassword();
-
+        String problem = null;
         if (currentPassword == null || currentPassword.isBlank()) {
-            message = "Current password is required";
+            problem = "Enter your current password.";
         } else if (newPassword == null || newPassword.isBlank()) {
-            message = "New password is required";
+            problem = "Enter a new password.";
         } else if (!newPassword.matches(Validator.PASSWORD_VALIDATION)) {
-            message = "Password must be 8-20 characters with at least one uppercase letter, one lowercase letter, " +
-                    "one digit and one special character (@#$%^&-+=()), and no spaces.";
-        } else if (!newPassword.equals(userDTO.getConfirmPassword())) {
-            message = "New password and confirm password do not match";
+            problem = "Password must be 8-20 characters with at least one uppercase letter, one lowercase letter, "
+                    + "one digit and one special character (@#$%^&-+=()), and no spaces.";
+        } else if (!newPassword.equals(details.getConfirmPassword())) {
+            problem = "The new passwords don't match.";
         } else if (newPassword.equals(currentPassword)) {
-            message = "New password must be different from the current password";
-        } else {
-            HttpSession httpSession = request.getSession(false);
-            if (httpSession == null || httpSession.getAttribute("user") == null) {
-                message = "Please login first";
-            } else {
-                User sessionUser = (User) httpSession.getAttribute("user");
-                try (Session hibernateSession = HibernateUtil.getSessionFactory().openSession()) {
-                    User dbUser = hibernateSession.get(User.class, sessionUser.getId());
-
-                    if (dbUser == null || !PasswordUtil.verify(currentPassword, dbUser.getPassword())) {
-                        message = "Current password is incorrect";
-                    } else {
-                        dbUser.setPassword(PasswordUtil.hash(newPassword));
-
-                        Transaction transaction = hibernateSession.beginTransaction();
-                        try {
-                            hibernateSession.merge(dbUser);
-                            // Log out other devices; keep the token used for this request.
-                            new AuthTokenService().revokeAllForUser(hibernateSession, dbUser,
-                                    (String) request.getAttribute(BearerTokenFilter.TOKEN_HASH_ATTRIBUTE));
-                            transaction.commit();
-                            httpSession.setAttribute("user", dbUser);
-                            status = true;
-                            message = "Password updated. Other devices have been logged out.";
-                        } catch (HibernateException e) {
-                            transaction.rollback();
-                            message = "Password update failed!";
-                        }
-                    }
-                }
-            }
+            problem = "The new password must be different from the current one.";
+        }
+        if (problem != null) {
+            return reply(false, problem);
         }
 
-        responseObject.addProperty("status", status);
-        responseObject.addProperty("message", message);
-        return AppUtil.GSON.toJson(responseObject);
-    }
-
-    public String switchPrimaryAddress(int id, @Context HttpServletRequest request) {
-        JsonObject responseObject = new JsonObject();
-        boolean status = false;
-
-        HttpSession httpSession = request.getSession(false);
-        if (httpSession != null && httpSession.getAttribute("user") != null) {
-            User sessionUser = (User) httpSession.getAttribute("user");
-
-            try (Session hibernateSession = HibernateUtil.getSessionFactory().openSession()) {
-                Transaction transaction = hibernateSession.beginTransaction();
-                try {
-
-                    hibernateSession.createMutationQuery(
-                                    "UPDATE Address a SET a.primary = false WHERE a.user = :user AND a.primary = true")
-                            .setParameter("user", sessionUser)
-                            .executeUpdate();
-
-                    int updatedRows = hibernateSession.createMutationQuery(
-                                    "UPDATE Address a SET a.primary = true WHERE a.user = :user AND a.id = :id")
-                            .setParameter("user", sessionUser)
-                            .setParameter("id", id)
-                            .executeUpdate();
-
-                    if (updatedRows > 0) {
-                        transaction.commit();
-                        status = true;
-                    } else {
-                        transaction.rollback();
-                    }
-                } catch (Exception e) {
-                    if (transaction != null) transaction.rollback();
-                    e.printStackTrace();
-                }
-            }
-        }
-
-        responseObject.addProperty("status", status);
-        return AppUtil.GSON.toJson(responseObject);
-    }
-
-    public String deleteAddress(int id, @Context HttpServletRequest request) {
-        JsonObject responseObject = new JsonObject();
-        boolean status = false;
-
-        HttpSession httpSession = request.getSession(false);
-        if (httpSession != null && httpSession.getAttribute("user") != null) {
-            User sessionUser = (User) httpSession.getAttribute("user");
-
-            Session hibernateSession = HibernateUtil.getSessionFactory().openSession();
-            Transaction transaction = null;
-
+        int userId = currentUser(request).getId();
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            Transaction tx = session.beginTransaction();
             try {
-                transaction = hibernateSession.beginTransaction();
-                Address address = hibernateSession.createQuery(
-                                "FROM Address a WHERE a.user=:user AND a.id=:id", Address.class)
-                        .setParameter("user", sessionUser)
-                        .setParameter("id", id)
-                        .uniqueResult();
-                if (address != null) {
-                    // 2. Delete the object
-                    hibernateSession.remove(address);
-                    transaction.commit();
-                    status = true;
-                }else  {
-                    status = false;
-                    transaction.rollback();
+                User user = session.find(User.class, userId);
+                if (!PasswordUtil.verify(currentPassword, user.getPassword())) {
+                    tx.rollback();
+                    return reply(false, "Your current password is incorrect.");
                 }
-            } catch (Exception e) {
-                if (transaction != null) transaction.rollback();
-                throw new RuntimeException(e);
+                user.setPassword(PasswordUtil.hash(newPassword));
+                new AuthTokenService().revokeAllForUser(session, user,
+                        (String) request.getAttribute(BearerTokenFilter.TOKEN_HASH_ATTRIBUTE));
+                tx.commit();
+                return reply(true, "Password changed. Any other devices have been signed out.");
+            } catch (RuntimeException e) {
+                if (tx.isActive()) {
+                    tx.rollback();
+                }
+                throw e;
             }
-            hibernateSession.close();
+        } catch (RuntimeException e) {
+            e.printStackTrace();
+            return reply(false, "Couldn't change your password. Please try again.");
         }
+    }
 
-        responseObject.addProperty("status", status);
-        return AppUtil.GSON.toJson(responseObject);
+    // ---- Address book ----
+    // Every change answers with the whole updated list, so the app can show it straight away.
+
+    /** The user's addresses, primary first, then newest first. */
+    public String listAddresses(HttpServletRequest request) {
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            return addressesReply(session, currentUser(request).getId(), "");
+        } catch (RuntimeException e) {
+            e.printStackTrace();
+            return reply(false, "Couldn't load your addresses. Please try again.");
+        }
+    }
+
+    /** Saves a new address. The first address, or one sent with "primary": true, becomes the primary one. */
+    public String addAddress(AddressRequestDTO details, HttpServletRequest request) {
+        if (details == null) {
+            return reply(false, "Missing address details.");
+        }
+        int userId = currentUser(request).getId();
+        return changeAddresses(userId, "Couldn't save this address. Please try again.", session -> {
+            City city = findCity(session, details.getCityId());
+            String problem = validateAddress(details, city);
+            if (problem != null) {
+                throw new ProfileException(problem);
+            }
+            List<Address> existing = loadAddresses(session, userId);
+            if (existing.size() >= MAX_ADDRESSES) {
+                throw new ProfileException("You can save up to " + MAX_ADDRESSES + " addresses. Delete one to add another.");
+            }
+
+            Address address = new Address();
+            fillAddress(address, details, city);
+            address.setUser(session.getReference(User.class, userId));
+            if (existing.isEmpty() || Boolean.TRUE.equals(details.getPrimary())) {
+                makeOnlyPrimary(session, userId, address);
+            }
+            session.persist(address);
+            return "Address saved.";
+        });
+    }
+
+    /** Edits one of the user's addresses. "primary": true also makes it the primary address. */
+    public String updateAddress(String addressIdParam, AddressRequestDTO details, HttpServletRequest request) {
+        if (details == null) {
+            return reply(false, "Missing address details.");
+        }
+        int userId = currentUser(request).getId();
+        return changeAddresses(userId, "Couldn't save this address. Please try again.", session -> {
+            Address address = findOwnAddress(session, addressIdParam, userId);
+            City city = findCity(session, details.getCityId());
+            String problem = validateAddress(details, city);
+            if (problem != null) {
+                throw new ProfileException(problem);
+            }
+            fillAddress(address, details, city);
+            if (Boolean.TRUE.equals(details.getPrimary())) {
+                makeOnlyPrimary(session, userId, address);
+            }
+            return "Address updated.";
+        });
+    }
+
+    /** Makes one of the user's addresses the primary (default delivery) address. */
+    public String setPrimaryAddress(String addressIdParam, HttpServletRequest request) {
+        int userId = currentUser(request).getId();
+        return changeAddresses(userId, "Couldn't change your default address. Please try again.", session -> {
+            makeOnlyPrimary(session, userId, findOwnAddress(session, addressIdParam, userId));
+            return "Default address changed.";
+        });
+    }
+
+    /**
+     * Deletes one of the user's addresses. If it was the primary address, the newest remaining one
+     * becomes primary. A seller's shop address can't be deleted (the shop still points to it).
+     */
+    public String deleteAddress(String addressIdParam, HttpServletRequest request) {
+        int userId = currentUser(request).getId();
+        return changeAddresses(userId, "Couldn't delete this address. Please try again.", session -> {
+            Address address = findOwnAddress(session, addressIdParam, userId);
+            long shops = session.createQuery("SELECT COUNT(s) FROM Seller s WHERE s.address.id = :addressId", Long.class)
+                    .setParameter("addressId", address.getId())
+                    .getSingleResult();
+            if (shops > 0) {
+                throw new ProfileException("This is your shop's address, so it can't be deleted.");
+            }
+
+            boolean wasPrimary = address.isPrimary();
+            session.remove(address);
+            if (wasPrimary) {
+                loadAddresses(session, userId).stream()
+                        .filter(other -> other != address)
+                        .max((a, b) -> Integer.compare(a.getId(), b.getId()))
+                        .ifPresent(newest -> newest.setPrimary(true));
+            }
+            return "Address deleted.";
+        });
+    }
+
+    // ---- Shared with checkout ----
+
+    /** What's wrong with an address form, or null if it is fine. city is null when the id was unknown. */
+    public static String validateAddress(AddressRequestDTO details, City city) {
+        String lineOne = trimmed(details.getLineOne());
+        String lineTwo = trimmed(details.getLineTwo());
+        if (lineOne.isEmpty()) {
+            return "Address line 1 is required.";
+        }
+        if (lineOne.length() > ADDRESS_LINE_MAX || lineTwo.length() > ADDRESS_LINE_MAX) {
+            return "Address lines must be " + ADDRESS_LINE_MAX + " characters or fewer.";
+        }
+        if (city == null) {
+            return "Please select your city.";
+        }
+        if (!trimmed(details.getPostalCode()).matches(Validator.POSTAL_CODE_VALIDATION)) {
+            return "Enter a valid 5-digit postal code.";
+        }
+        return null;
+    }
+
+    /** Copies a checked address form into an Address. */
+    public static void fillAddress(Address address, AddressRequestDTO details, City city) {
+        address.setLineOne(trimmed(details.getLineOne()));
+        address.setLineTwo(trimmed(details.getLineTwo()));
+        address.setPostalCode(trimmed(details.getPostalCode()));
+        address.setCity(city);
+    }
+
+    /**
+     * Makes target the user's only primary address; target may be new and not saved yet.
+     * The flags are changed on the loaded entities (not with a bulk UPDATE), so Hibernate saves
+     * exactly what is in memory.
+     */
+    public static void makeOnlyPrimary(Session session, int userId, Address target) {
+        for (Address other : loadAddresses(session, userId)) {
+            if (other != target) {
+                other.setPrimary(false);
+            }
+        }
+        target.setPrimary(true);
+    }
+
+    public static City findCity(Session session, Integer cityId) {
+        return cityId == null ? null : session.find(City.class, cityId);
+    }
+
+    // ---- Helpers ----
+
+    /** One change to the address book, run in a transaction; answers with the updated list. */
+    private String changeAddresses(int userId, String failureMessage, AddressChange change) {
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            Transaction tx = session.beginTransaction();
+            try {
+                String message = change.apply(session);
+                tx.commit();
+                return addressesReply(session, userId, message);
+            } catch (ProfileException e) {
+                tx.rollback();
+                return reply(false, e.getMessage());
+            } catch (RuntimeException e) {
+                if (tx.isActive()) {
+                    tx.rollback();
+                }
+                throw e;
+            }
+        } catch (RuntimeException e) {
+            e.printStackTrace();
+            return reply(false, failureMessage);
+        }
+    }
+
+    private Address findOwnAddress(Session session, String addressIdParam, int userId) {
+        Address address = addressIdParam != null && addressIdParam.matches("^\\d{1,9}$")
+                ? session.createQuery("FROM Address a WHERE a.id = :id AND a.user.id = :userId", Address.class)
+                .setParameter("id", Integer.parseInt(addressIdParam))
+                .setParameter("userId", userId)
+                .uniqueResult()
+                : null;
+        if (address == null) {
+            throw new ProfileException("That address was not found.");
+        }
+        return address;
+    }
+
+    private static List<Address> loadAddresses(Session session, int userId) {
+        return session.createQuery(
+                        "SELECT a FROM Address a JOIN FETCH a.city WHERE a.user.id = :userId " +
+                                "ORDER BY a.primary DESC, a.id DESC", Address.class)
+                .setParameter("userId", userId)
+                .list();
+    }
+
+    private String addressesReply(Session session, int userId, String message) {
+        session.clear(); // read the list as it is now in the database
+        JsonArray list = new JsonArray();
+        for (Address address : loadAddresses(session, userId)) {
+            JsonObject json = new JsonObject();
+            json.addProperty("id", address.getId());
+            json.addProperty("lineOne", address.getLineOne());
+            json.addProperty("lineTwo", address.getLineTwo() == null ? "" : address.getLineTwo());
+            json.addProperty("cityId", address.getCity().getId());
+            json.addProperty("cityName", address.getCity().getName());
+            json.addProperty("postalCode", address.getPostalCode() == null ? "" : address.getPostalCode());
+            json.addProperty("isPrimary", address.isPrimary());
+            list.add(json);
+        }
+        JsonObject response = new JsonObject();
+        response.addProperty("status", true);
+        response.addProperty("message", message);
+        response.add("addresses", list);
+        return AppUtil.GSON.toJson(response);
+    }
+
+    private static boolean isSeller(HttpServletRequest request) {
+        return Boolean.TRUE.equals(request.getSession().getAttribute("isSeller"));
+    }
+
+    private static User currentUser(HttpServletRequest request) {
+        return (User) request.getSession().getAttribute("user");
+    }
+
+    private static String trimmed(String value) {
+        return value == null ? "" : value.trim();
+    }
+
+    private static String reply(boolean status, String message) {
+        JsonObject response = new JsonObject();
+        response.addProperty("status", status);
+        response.addProperty("message", message);
+        return AppUtil.GSON.toJson(response);
+    }
+
+    @FunctionalInterface
+    private interface AddressChange {
+        /** Makes the change and returns the success message; throws ProfileException to refuse it. */
+        String apply(Session session);
+    }
+
+    /** A problem the user can fix (address not found, missing field, too many addresses). */
+    private static final class ProfileException extends RuntimeException {
+        private ProfileException(String message) {
+            super(message);
+        }
     }
 }
