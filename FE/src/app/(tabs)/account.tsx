@@ -62,6 +62,12 @@ export default function AccountScreen() {
           caption="Track or cancel your orders"
           onPress={() => router.push('/orders')}
         />
+        <MenuRow
+          icon="heart-outline"
+          label="Favourites"
+          caption="Products you saved with the heart"
+          onPress={() => router.push('/favourites')}
+        />
       </View>
 
       <AppText variant="label" style={styles.sectionTitle}>

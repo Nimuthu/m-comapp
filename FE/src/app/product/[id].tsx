@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -11,8 +11,12 @@ import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { QuantityStepper } from '@/components/ui/QuantityStepper';
 import { useCart } from '@/features/cart/hooks/useCart';
+import { FavouriteButton } from '@/features/favourites/components/FavouriteButton';
+import type { FavouriteInput } from '@/features/favourites/favourites.types';
+import { useFavourites } from '@/features/favourites/hooks/useFavourites';
 import { ImageCarousel } from '@/features/products/components/ImageCarousel';
 import { useProduct } from '@/features/products/hooks/useProduct';
+import type { ProductDetails } from '@/features/products/products.types';
 import { getErrorMessage } from '@/services/api/client';
 import { colors, fonts, radius, spacing } from '@/theme';
 import { formatPrice } from '@/utils/format';
@@ -22,6 +26,12 @@ const LOW_STOCK = 10; // show "Only N left" at or below this
 
 type Feedback = { type: 'success' | 'error'; message: string };
 
+// What the favourites list keeps about a product (price of the batch on sale).
+function toFavourite(product: ProductDetails): FavouriteInput {
+  const stock = product.stockList.find((batch) => batch.quantity > 0) ?? product.stockList[0];
+  return { productId: product.id, title: product.title, price: stock?.price ?? 0, image: product.images[0] ?? null };
+}
+
 // Product details: photos, price, availability, description, and "Add to cart".
 export default function ProductScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -30,6 +40,13 @@ export default function ProductScreen() {
   const { items: cartItems, addToCart } = useCart();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const { refreshFavourite } = useFavourites();
+
+  const favourite = useMemo(() => (product ? toFavourite(product) : null), [product]);
+  // A saved favourite keeps a copy of the title, price and photo: bring it up to date.
+  useEffect(() => {
+    if (favourite && favourite.price > 0) refreshFavourite(favourite);
+  }, [favourite, refreshFavourite]);
 
   const [quantity, setQuantity] = useState(1);
   const [isAdding, setIsAdding] = useState(false);
@@ -174,6 +191,9 @@ export default function ProductScreen() {
       </View>
 
       <BackButton style={[styles.floatingBack, { top: insets.top + spacing.sm }]} />
+      {favourite ? (
+        <FavouriteButton product={favourite} size="large" style={[styles.floatingHeart, { top: insets.top + spacing.sm }]} />
+      ) : null}
     </View>
   );
 }
@@ -203,6 +223,7 @@ const styles = StyleSheet.create({
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background },
   scrollContent: { paddingBottom: spacing.lg },
   floatingBack: { position: 'absolute', left: spacing.md },
+  floatingHeart: { position: 'absolute', right: spacing.md },
   inlineBack: { marginTop: spacing.md },
   body: { padding: spacing.lg, gap: spacing.sm },
   categoryTag: {

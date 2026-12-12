@@ -13,6 +13,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from '@/features/auth/context/AuthProvider';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { CartProvider } from '@/features/cart/context/CartProvider';
+import { FavouritesProvider } from '@/features/favourites/context/FavouritesProvider';
 import { OnboardingProvider, useOnboarding } from '@/features/onboarding/context/OnboardingProvider';
 import { colors } from '@/theme';
 
@@ -36,8 +37,10 @@ export default function RootLayout() {
       <OnboardingProvider>
         <AuthProvider>
           <CartProvider>
-            <StatusBar style="dark" />
-            <RootNavigator />
+            <FavouritesProvider>
+              <StatusBar style="dark" />
+              <RootNavigator />
+            </FavouritesProvider>
           </CartProvider>
         </AuthProvider>
       </OnboardingProvider>
@@ -73,6 +76,7 @@ function RootNavigator() {
         <Stack.Screen name="checkout" />
         <Stack.Screen name="order-placed" options={{ gestureEnabled: false }} />
         <Stack.Screen name="orders" />
+        <Stack.Screen name="favourites" />
         <Stack.Screen name="order/[id]" />
         <Stack.Screen name="profile/edit" />
         <Stack.Screen name="profile/password" />

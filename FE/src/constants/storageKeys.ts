@@ -6,6 +6,7 @@ export const StorageKeys = {
   rememberedEmail: 'hercey.rememberedEmail', // pre-fills the login form when "Remember me" was ticked
   cachedUser: 'hercey.cachedUser', // last known profile, used when the app starts offline
   cart: 'hercey.cart', // last loaded cart (with its owner's id), shown at once on launch and when offline
+  favourites: 'hercey.favourites', // favourite products, one list per user id; kept only on this phone
 } as const;
 
 export type StorageKey = (typeof StorageKeys)[keyof typeof StorageKeys];
