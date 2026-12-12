@@ -11,11 +11,27 @@ dist/
 build/
 
 # Local tool / editor settings
-.claude/
 .vscode/
 .idea/
 *.log
 .DS_Store
 
-# Assessment brief (not published)
-doc/*.pdf
+# Assessment documents
+doc/
+
+# AI assistant files
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+AGENTS.md
+GEMINI.md
+.gemini/
+.cursor/
+.cursorrules
+.cursorignore
+.windsurf/
+.windsurfrules
+.github/copilot-instructions.md
+.aider*
+.codex/
+.continue/
